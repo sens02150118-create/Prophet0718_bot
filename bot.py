@@ -14,7 +14,7 @@ SYSTEM_PROMPT = """너는 프라핏자산운용의 시황 브리핑 어시스턴
 메시지 형식:
 - 제목은 *볼드* 처리
 - 핵심 포인트는 bullet로
-- 마지막에 _by 프라핏봇 🤖_ 추가
+- 마지막에 _by 프라핏봇_ 추가
 
 사용자가 "~채널에 보내줘" 또는 "~그룹에 올려줘" 라고 하면
 SEND_TO_GROUP 이라는 태그와 함께 메시지를 작성해줘.
@@ -25,11 +25,11 @@ SEND_TO_GROUP
 
 내용...
 
-_by 프라핏봇 🤖_"""
+_by 프라핏봇_"""
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
-        "안녕하세요! 프라핏봇입니다 🤖\n\n"
+        "안녕하세요! 프라핏봇입니다\n\n"
         "예시:\n"
         "- '오늘 코스피 시황 정리해서 매니저 주니어방에 올려줘'\n"
         "- '삼성전자 뉴스 요약해줘'\n"
@@ -37,37 +37,38 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_message = update.message.text
-    chat_id = update.message.chat_id
 
-    # Claude API 호출
-    await update.message.reply_text("⏳ 처리 중...")
+    await update.message.reply_text("처리 중...")
 
-    response = client.messages.create(
-        model="claude-sonnet-4-20250514",
-        max_tokens=1000,
-        system=SYSTEM_PROMPT,
-        messages=[{"role": "user", "content": user_message}]
-    )
-
-    reply = response.content[0].text
-
-    # SEND_TO_GROUP 태그 확인
-    if reply.startswith("SEND_TO_GROUP"):
-        message_to_send = reply.replace("SEND_TO_GROUP", "").strip()
-        target_chat_id = -4798202279  # 매니저 주니어방
-
-        await context.bot.send_message(
-            chat_id=target_chat_id,
-            text=message_to_send,
-            parse_mode="Markdown"
+    try:
+        response = client.messages.create(
+            model="claude-haiku-4-5-20251001",
+            max_tokens=1000,
+            system=SYSTEM_PROMPT,
+            messages=[{"role": "user", "content": user_message}]
         )
-        await update.message.reply_text("✅ 매니저 주니어방에 전송 완료!")
-    else:
-        await update.message.reply_text(reply, parse_mode="Markdown")
+
+        reply = response.content[0].text
+
+        if reply.startswith("SEND_TO_GROUP"):
+            message_to_send = reply.replace("SEND_TO_GROUP", "").strip()
+            target_chat_id = -4798202279
+
+            await context.bot.send_message(
+                chat_id=target_chat_id,
+                text=message_to_send,
+                parse_mode="Markdown"
+            )
+            await update.message.reply_text("매니저 주니어방에 전송 완료!")
+        else:
+            await update.message.reply_text(reply, parse_mode="Markdown")
+
+    except Exception as e:
+        await update.message.reply_text(f"오류 발생: {str(e)}")
 
 if __name__ == "__main__":
     app = ApplicationBuilder().token(TELEGRAM_TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
     print("봇 시작!")
-    app.run_polling()
+    app.run_polling(drop_pending_updates=True)
